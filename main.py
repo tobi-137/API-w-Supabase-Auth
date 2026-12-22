@@ -29,7 +29,7 @@ async def signup(request: Request):
     except Exception as e:
         return JSONResponse(
             status_code=400, 
-            content={"status": "Error", "error": "Invalid JSON body"}
+            content={"error": "Invalid JSON body"}
         )
 
     email = data.get("email")
@@ -38,7 +38,7 @@ async def signup(request: Request):
     if not email or not password:
         return JSONResponse(
             status_code=400,
-            content={"status": "Error", "error": "Email and password are required"}
+            content={"error": "Email and password are required"}
         )
 
     try:
@@ -53,7 +53,7 @@ async def signup(request: Request):
     except Exception as e:
         return JSONResponse(
             status_code=400,
-            content={"status": "Error", "error": "Error creating user", "details": str(e)}
+            content={"error": "Error creating user"}
         )
 
 @app.post("/auth/login")
@@ -63,7 +63,7 @@ async def login(request: Request):
     except Exception as e:
         return JSONResponse(
             status_code=400, 
-            content={"status": "Error", "error": "Invalid JSON body"}
+            content={"error": "Invalid JSON body"}
         )
     
     email = data.get("email")
@@ -72,7 +72,7 @@ async def login(request: Request):
     if not email or not password:
         return JSONResponse(
             status_code=400,
-            content={"status": "Error", "error": "Email and password are required"}
+            content={"error": "Email and password are required"}
         )
 
     try:
@@ -90,6 +90,23 @@ async def login(request: Request):
     except Exception as e:
         return JSONResponse(
             status_code=400,
-            content={"status": "Error", "error": "Error logging in", "details": str(e)}
+            content={"error": "Invalid login credentials"}
         )
 
+@app.get("/public/info")
+async def get_public_info():
+    return {"message": "This is public information"}
+
+@app.get("/protected/profile")
+async def get_profile(request: Request):
+    auth_header = request.headers.get("Authorization")
+
+    if not auth_header:
+        return JSONResponse(status_code=401, content={"error": "Access token required"})
+
+    parts = auth_header.split(" ")
+    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1].strip():
+        return JSONResponse(status_code=401, content={"error": "Access token required"})
+
+    token = parts[1].strip()
+    return JSONResponse(status_code=200, content={"message": "Token received", "token": token}) 
