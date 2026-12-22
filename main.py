@@ -1,7 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends, HTTPException, Response
 from supabase import create_client, Client
 from fastapi.responses import JSONResponse
 
@@ -17,6 +17,10 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(lifespan=lifespan)
+
+@app.exception_handler(HTTPException)
+async def custom_http_exception_handler(request: Request, exc: HTTPException):
+    return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
 
 @app.get("/")
 async def read_root():
@@ -97,21 +101,20 @@ async def login(request: Request):
 async def get_public_info():
     return {"message": "This is public information"}
 
-@app.get("/protected/profile")
-async def get_profile(request: Request):
+def get_current_user(request: Request):
     auth_header = request.headers.get("Authorization")
 
     if not auth_header:
-        return JSONResponse(
-            status_code=401, 
-            content={"error": "Access token required"}
+        raise HTTPException(
+            status_code=401,
+            detail={"error": "Access token required"}
         )
 
     parts = auth_header.split(" ")
     if len(parts) != 2 or parts[0] != "Bearer" or not parts[1].strip():
-        return JSONResponse(
-            status_code=401, 
-            content={"error": "Access token required"}
+        raise HTTPException(
+            status_code=401,
+            detail="Access token required"
         )
 
     token = parts[1].strip()
@@ -119,22 +122,42 @@ async def get_profile(request: Request):
     try:
         res = supabase.auth.get_user(token)
         if not res or not res.user:
-            return JSONResponse(
-                status_code=401, 
-                content={"error": "Invalid or expired token"}
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or expired token"
             )
-
-        user = res.user
-        return JSONResponse(
-            status_code=200,
-            content={
-                "id": user.id,
-                "email": user.email,
-                "created_at": str(user.created_at)
-            }
-        )
+        return res.user
+    except HTTPException:
+        raise
     except Exception:
-        return JSONResponse(
-            status_code=401, 
-            content={"error": "Invalid or expired token"}
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
         )
+
+@app.get("/protected/profile")
+async def get_profile(user: dict = Depends(get_current_user)):
+    return {
+        "id": user.id,
+        "email": user.email,
+        "created_at": str(user.created_at),
+    }
+
+@app.post("/auth/logout")
+def logout(user=Depends(get_current_user)):
+    try:
+        supabase.auth.sign_out()
+    except Exception:
+        pass
+
+    return Response(
+        status_code=204
+    )
+
+
+@app.get("/protected/dashboard")
+def get_dashboard(user=Depends(get_current_user)):
+    return {
+        "message": f"Welcome to your dashboard, {user.email}",
+        "user_id": user.id,
+    }
