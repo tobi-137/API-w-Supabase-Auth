@@ -48,7 +48,7 @@ async def signup(request: Request):
         })
         return JSONResponse(
             status_code=201,
-            content={"status": "User created successfully", "user": response.user.model_dump(mode="json")}
+            content=response.user.model_dump(mode="json")
         )
     except Exception as e:
         return JSONResponse(
@@ -102,11 +102,39 @@ async def get_profile(request: Request):
     auth_header = request.headers.get("Authorization")
 
     if not auth_header:
-        return JSONResponse(status_code=401, content={"error": "Access token required"})
+        return JSONResponse(
+            status_code=401, 
+            content={"error": "Access token required"}
+        )
 
     parts = auth_header.split(" ")
     if len(parts) != 2 or parts[0] != "Bearer" or not parts[1].strip():
-        return JSONResponse(status_code=401, content={"error": "Access token required"})
+        return JSONResponse(
+            status_code=401, 
+            content={"error": "Access token required"}
+        )
 
     token = parts[1].strip()
-    return JSONResponse(status_code=200, content={"message": "Token received", "token": token}) 
+
+    try:
+        res = supabase.auth.get_user(token)
+        if not res or not res.user:
+            return JSONResponse(
+                status_code=401, 
+                content={"error": "Invalid or expired token"}
+            )
+
+        user = res.user
+        return JSONResponse(
+            status_code=200,
+            content={
+                "id": user.id,
+                "email": user.email,
+                "created_at": str(user.created_at)
+            }
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=401, 
+            content={"error": "Invalid or expired token"}
+        )
