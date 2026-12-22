@@ -6,7 +6,7 @@ A RESTful authentication and authorization API built with **Python**, **FastAPI*
 
 1. **Clone the repository and enter the project folder:**
    ```bash
-   git clone <your-repo-url>
+   git clone https://github.com/tobi-137/API-w-Supabase-Auth
    cd auth-practice
    ```
 
