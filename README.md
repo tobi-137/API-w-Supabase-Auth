@@ -26,6 +26,7 @@ A RESTful authentication and authorization API built with **Python**, **FastAPI*
    SUPABASE_URL=https://supabase.co
    SUPABASE_KEY=your-supabase-publishable-or-anon-key
    PORT=8000
+   ADMIN_EMAIL=admin@example.com
    ```
 
 ## Run the Server
