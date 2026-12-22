@@ -14,6 +14,8 @@ url: str = os.environ.get("SUPABASE_URL")
 key: str = os.environ.get("SUPABASE_KEY")
 supabase: Client = create_client(url, key)
 
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("Server running and connected to Supabase")
@@ -141,10 +143,43 @@ def logout(user=Depends(get_current_user)):
         status_code=204
     )
 
-
 @app.get("/protected/dashboard")
 def get_dashboard(user=Depends(get_current_user)):
     return {
         "message": f"Welcome to your dashboard, {user.email}",
         "user_id": user.id,
     }
+
+@app.get("/protected/admin")
+def get_admin_panel(user=Depends(get_current_user)):
+    print(ADMIN_EMAIL)
+    if user.email != ADMIN_EMAIL:
+        raise HTTPException(status_code=403, detail="Forbidden: admin access only")
+
+    return {
+        "message": f"Welcome to the admin panel, {user.email}",
+        "role": "admin",
+    }
+
+@app.post("/auth/refresh")
+async def refresh_token(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(status_code=400, content={"error": "Invalid JSON body"})
+
+    token = body.get("refresh_token")
+    if not token:
+        return JSONResponse(status_code=400, content={"error": "refresh_token is required"})
+
+    try:
+        res = supabase.auth.refresh_session(token)
+        return JSONResponse(
+            status_code=200,
+            content={
+                "access_token": res.session.access_token,
+                "refresh_token": res.session.refresh_token,
+            },
+        )
+    except Exception:
+        return JSONResponse(status_code=401, content={"error": "Invalid or expired refresh token"})
